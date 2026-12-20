@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import "./ui.css";
 
 const UiContext = createContext(null);
@@ -20,10 +20,19 @@ export function UiProvider({ children }) {
     [],
   );
 
-  const close = (result) => {
-    dialog?.resolve(result);
-    setDialog(null);
-  };
+  const close = useCallback((result) => {
+    setDialog((d) => {
+      d?.resolve(result);
+      return null;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!dialog) return undefined;
+    const onKey = (e) => e.key === "Escape" && close(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialog, close]);
 
   return (
     <UiContext.Provider value={{ toast, confirm }}>
@@ -80,3 +89,34 @@ export function SearchBox({ value, onChange, placeholder }) {
     </div>
   );
 }
+
+export function EmptyState({ icon = "📭", title, children, action }) {
+  return (
+    <div className="empty-state">
+      <div className="emoji" aria-hidden>{icon}</div>
+      <h3>{title}</h3>
+      {children && <p>{children}</p>}
+      {action}
+    </div>
+  );
+}
+
+/** Image picker that shows the current/selected image as a thumbnail. */
+export function ImagePicker({ label, value, onChange, inputRef, required, contain, hint }) {
+  return (
+    <div className="form-group">
+      <span className="form-label">{label}</span>
+      <label className="file-drop">
+        <span className={`thumb ${contain ? "contain" : ""}`}>{value ? <img src={value} alt="" /> : "🖼️"}</span>
+        <span>
+          <strong>{value ? "Change image" : "Choose an image"}</strong>
+          <span>{hint || "JPG or PNG, resized automatically"}</span>
+        </span>
+        <input ref={inputRef} type="file" accept="image/*" onChange={onChange} required={required} />
+      </label>
+    </div>
+  );
+}
+
+export const initials = (name = "") =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";

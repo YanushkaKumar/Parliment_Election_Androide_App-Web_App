@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { electionStatus, useLiveCollection } from "./live";
-import { LiveBadge, StatusChip } from "./ui";
+import { LiveBadge, StatusChip, initials } from "./ui";
 
 // Ballots live in /results (one document per vote). Old ballots stored the human
 // candidateId only; new ones (written by the castVote function) also store candidateDocId.
@@ -114,11 +114,9 @@ function Results() {
 
   return (
     <div className="results-container">
-      <h2 className="results-title">Election Results</h2>
-
       <div className="control-panel">
         <div className="control-item">
-          <label htmlFor="election-select">Select Election:</label>
+          <label htmlFor="election-select">Election</label>
           <select
             id="election-select"
             onChange={(e) => { setSelectedId(e.target.value); setFilterType('All'); setFilterValue('All'); }}
@@ -135,7 +133,7 @@ function Results() {
 
         <div className="controls-row">
           <div className="control-item">
-            <label htmlFor="filter-type">Filter by:</label>
+            <label htmlFor="filter-type">Filter by</label>
             <select
               id="filter-type"
               value={filterType}
@@ -151,7 +149,7 @@ function Results() {
           </div>
 
           <div className="control-item">
-            <label htmlFor="filter-value">Value:</label>
+            <label htmlFor="filter-value">{filterType === 'All' ? 'Value' : filterType}</label>
             <select
               id="filter-value"
               value={filterValue}
@@ -169,23 +167,49 @@ function Results() {
       {loading && <p className="loading-message">Loading election results...</p>}
       {!loading && error && <p className="error-message">{error}</p>}
 
-      {!loading && !error && (
-        <div className="results-list">
-          <div className="list-meta">
-            <span><strong>Total ballots cast:</strong> {ballotCount}</span>
-            <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <StatusChip status={electionStatus(selected)} />
-              <LiveBadge />
-            </span>
-          </div>
-          {displayedResults.length === 0 ? (
-            <p className="no-results">No results match the selected filters</p>
-          ) : (
-            <div className="results-grid">
-              {displayedResults.map((result) => (
-                <div key={result.key} className="result-card">
-                  <div className="result-card-header">
-                    <div className="candidate-photo-container">
+      {!loading && !error && (() => {
+        const shownVotes = displayedResults.reduce((n, r) => n + r.voteCount, 0);
+        const leader = displayedResults[0]?.voteCount > 0 ? displayedResults[0] : null;
+        const tied = leader && displayedResults[1]?.voteCount === leader.voteCount;
+        const status = electionStatus(selected);
+        return (
+          <div className="results-list">
+            <div className="results-summary">
+              <div className="summary-tile">
+                <div className="label">Status</div>
+                <div className="value" style={{ fontSize: 16, display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
+                  <StatusChip status={status} />
+                  {status === 'open' && <LiveBadge />}
+                </div>
+              </div>
+              <div className="summary-tile">
+                <div className="label">Ballots cast</div>
+                <div className="value">{ballotCount}</div>
+              </div>
+              <div className="summary-tile">
+                <div className="label">{filterValue !== 'All' ? `Votes in ${filterValue}` : 'Candidates'}</div>
+                <div className="value">{filterValue !== 'All' ? shownVotes : displayedResults.length}</div>
+              </div>
+              <div className="summary-tile">
+                <div className="label">{status === 'closed' ? 'Winner' : 'Leading'}</div>
+                <div className="value" style={{ fontSize: 16, marginTop: 6 }}>
+                  {!leader ? <span style={{ color: 'var(--muted)' }}>No votes yet</span>
+                    : tied ? 'Tie at the top'
+                    : leader.candidateName}
+                </div>
+              </div>
+            </div>
+
+            {displayedResults.length === 0 ? (
+              <p className="no-results">No results match the selected filters</p>
+            ) : (
+              <div className="results-grid" style={{ marginTop: 18 }}>
+                {displayedResults.map((result, i) => {
+                  const pct = shownVotes ? (result.voteCount / shownVotes) * 100 : 0;
+                  const isLeader = leader && result.voteCount === leader.voteCount;
+                  return (
+                    <div key={result.key} className={`result-card ${isLeader ? 'leader' : ''}`}>
+                      <span className="result-rank">{i + 1}</span>
                       {result.photoBase64 ? (
                         <img
                           src={getImageUrl(result.photoBase64)}
@@ -194,50 +218,41 @@ function Results() {
                           onError={(e) => { e.target.style.display = 'none'; }}
                         />
                       ) : (
-                        <div className="candidate-photo-placeholder"></div>
+                        <div className="candidate-photo-placeholder" style={{ display: 'grid', placeItems: 'center', fontWeight: 800, color: 'var(--primary)' }}>
+                          {initials(result.candidateName)}
+                        </div>
                       )}
-                    </div>
-                    <div className="candidate-header-info">
-                      <h3 className="candidate-name">{result.candidateName}</h3>
-                      <div className="candidate-id">ID: {result.candidateId}</div>
-                    </div>
-                  </div>
-
-                  <div className="result-card-details">
-                    <div className="party-info">
-                      {result.partySymbolBase64 && (
-                        <img
-                          src={getImageUrl(result.partySymbolBase64)}
-                          alt=""
-                          className="party-symbol1"
-                          onError={(e) => { e.target.style.display = 'none'; }}
-                        />
-                      )}
-                      <span className="party-name">{result.candidateParty}</span>
-                    </div>
-
-                    <div className="location-info">
-                      <div className="info-row">
-                        <span className="info-label">Constituency:</span>
-                        <span className="info-value">{result.constituency}</span>
+                      <div className="result-body">
+                        <div className="top">
+                          <h3 className="candidate-name">{result.candidateName}</h3>
+                          <span className="candidate-id">{result.candidateId}</span>
+                        </div>
+                        <div className="party-info">
+                          {result.partySymbolBase64 && (
+                            <img
+                              src={getImageUrl(result.partySymbolBase64)}
+                              alt=""
+                              className="party-symbol1"
+                              onError={(e) => { e.target.style.display = 'none'; }}
+                            />
+                          )}
+                          <span className="party-name">{result.candidateParty}</span>
+                          <span>· {result.constituency}, {result.district}</span>
+                        </div>
+                        <div className="result-bar" aria-hidden><div style={{ width: `${pct}%` }} /></div>
                       </div>
-                      <div className="info-row">
-                        <span className="info-label">District:</span>
-                        <span className="info-value">{result.district}</span>
+                      <div className="vote-count">
+                        <span className="vote-count-value">{result.voteCount}</span>
+                        <span className="vote-count-label">{pct.toFixed(1)}% of votes</span>
                       </div>
                     </div>
-
-                    <div className="vote-count">
-                      <span className="vote-count-label">Votes:</span>
-                      <span className="vote-count-value">{result.voteCount}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

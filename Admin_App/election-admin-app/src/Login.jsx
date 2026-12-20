@@ -1,13 +1,22 @@
-// Login.js
 import React, { useState } from 'react';
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from './firebase';
-import './Login.css';
+
+const MESSAGES = {
+  'auth/invalid-credential': 'Incorrect email or password.',
+  'auth/wrong-password': 'Incorrect email or password.',
+  'auth/user-not-found': 'Incorrect email or password.',
+  'auth/invalid-email': 'That email address is not valid.',
+  'auth/too-many-requests': 'Too many attempts. Wait a minute and try again.',
+  'auth/network-request-failed': 'Network error. Check your connection and try again.',
+  'auth/user-disabled': 'This account has been disabled.',
+};
 
 // The auth listener in App decides whether the signed-in account is an admin.
 function Login({ externalError }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [localError, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const error = localError || externalError;
@@ -16,55 +25,83 @@ function Login({ externalError }) {
     e.preventDefault();
     setError('');
     setLoading(true);
-
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-    } catch (error) {
-      setError('Failed to login. Please check your credentials.');
-      console.error("Login error: ", error);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+    } catch (err) {
+      setError(MESSAGES[err.code] || 'Could not sign in. Please try again.');
+      console.error("Login error: ", err);
     } finally {
       setLoading(false);
     }
   };
-  
+
   return (
     <div className="login-container">
-      <div className="login-form">
-        <h1>Election Management System</h1>
-        <h2>Admin Login</h2>
-        
-        <form onSubmit={handleSubmit}>
-          {error && <p className="error-message" style={{textAlign: 'center', marginBottom: '20px'}}>{error}</p>}
-          
-          <div className="form-group">
-            <label className="form-label">Email</label>
-            <input 
+      <aside className="login-aside">
+        <div className="brand"><span className="brand-mark">🗳️</span> ElectionMS</div>
+        <div>
+          <h1>Run elections with confidence.</h1>
+          <p>Manage elections, candidates and voters, and watch turnout and results update the moment ballots are cast.</p>
+        </div>
+        <ul className="login-points">
+          <li>Live turnout and leaderboard</li>
+          <li>One-time email codes for voters</li>
+          <li>Every vote checked on the server</li>
+        </ul>
+      </aside>
+
+      <main className="login-main">
+        <form className="login-form" onSubmit={handleSubmit} noValidate={false}>
+          <h2>Admin sign in</h2>
+          <p className="subtitle">Use your administrator account to continue.</p>
+
+          {error && <p className="error-message" role="alert">{error}</p>}
+
+          <div className="form-group" style={{ marginBottom: 16 }}>
+            <label className="form-label" htmlFor="login-email">Email</label>
+            <input
+              id="login-email"
               type="email"
               className="form-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              placeholder="admin@example.com"
+              autoComplete="username"
+              autoFocus
               required
             />
           </div>
-          
-          <div className="form-group">
-            <label className="form-label">Password</label>
-            <input 
-              type="password"
-              className="form-input" 
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              required
-            />
+
+          <div className="form-group" style={{ marginBottom: 16 }}>
+            <label className="form-label" htmlFor="login-password">Password</label>
+            <div className="password-field">
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                className="form-input"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                autoComplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </div>
-          
+
           <button type="submit" className="submit-button" disabled={loading}>
-            {loading ? 'Logging in...' : 'Login'}
+            {loading ? <><span className="spinner" style={{ borderColor: 'rgba(255,255,255,.4)', borderTopColor: '#fff' }} /> Signing in…</> : 'Sign in'}
           </button>
+          <p className="login-foot">Only accounts listed as administrators can access this panel.</p>
         </form>
-      </div>
+      </main>
     </div>
   );
 }

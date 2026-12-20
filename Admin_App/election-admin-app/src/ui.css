@@ -18,16 +18,9 @@
 .dialog h3 { font-size: 20px; color: #111827; margin-bottom: 8px; }
 .dialog p { color: #4b5563; line-height: 1.5; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-.btn-primary, .btn-danger, .btn-ghost {
-  border: none; border-radius: 12px; padding: 10px 18px; font-weight: 700; font-size: 14px; cursor: pointer; transition: transform .15s, box-shadow .15s;
-}
-.btn-primary { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; }
-.btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
-.btn-ghost { background: #f3f4f6; color: #374151; }
-.btn-primary:hover, .btn-danger:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(79, 70, 229, .3); }
 
 /* Chips & badges */
-.status-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.status-chip { white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .chip-open { background: #d1fae5; color: #047857; }
 .chip-upcoming { background: #fef3c7; color: #b45309; }
 .chip-closed { background: #f3f4f6; color: #4b5563; }
@@ -38,34 +31,34 @@
 
 /* Search */
 .search-box {
-  display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px;
-  padding: 0 14px; margin: 24px 0 8px; box-shadow: 0 2px 8px rgba(17,24,39,.04);
+  display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #d4d7e3; border-radius: 10px;
+  padding: 0 14px; margin: 0; box-shadow: 0 1px 2px rgba(17,24,39,.04);
 }
 .search-box:focus-within { border-color: #6366f1; box-shadow: 0 0 0 4px rgba(99,102,241,.15); }
-.search-box input { flex: 1; border: none; outline: none; padding: 14px 0; font-size: 15px; background: transparent; }
+.search-box input { flex: 1; border: none; outline: none; padding: 10px 0; font-size: 14px; background: transparent; }
 .search-clear { border: none; background: #f3f4f6; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; color: #6b7280; }
 .list-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #6b7280; font-size: 14px; margin-bottom: 12px; }
 
 /* Dashboard */
 .dash-hero {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: #fff; border-radius: 24px; padding: 32px;
+  background: radial-gradient(800px 300px at 0% 0%, #6366f1, transparent 70%), linear-gradient(135deg, #4338ca 0%, #6d28d9 100%); color: #fff; border-radius: 18px; padding: 28px 32px;
   display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap;
-  box-shadow: 0 20px 40px rgba(79,70,229,.25);
+  box-shadow: 0 10px 30px rgba(79,70,229,.2);
 }
 .dash-hero h2 { font-size: 28px; font-weight: 800; }
 .dash-hero p { opacity: .9; margin-top: 6px; }
 .dash-hero .live-badge { background: rgba(255,255,255,.2); color: #fff; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; margin: 24px 0; }
 .kpi {
-  background: #fff; border-radius: 20px; padding: 22px; box-shadow: 0 8px 24px rgba(17,24,39,.06);
+  background: #fff; border-radius: 16px; padding: 20px; border: 1px solid #e5e7ef; box-shadow: 0 1px 2px rgba(15,23,42,.06);
   display: flex; gap: 16px; align-items: center; cursor: pointer; transition: transform .2s, box-shadow .2s; border: none; text-align: left;
 }
-.kpi:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(17,24,39,.1); }
+.kpi:hover { transform: translateY(-2px); border-color: #c7d2fe; box-shadow: 0 8px 24px rgba(15,23,42,.08); }
 .kpi-icon { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
 .kpi-value { font-size: 30px; font-weight: 800; color: #111827; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .kpi-label { color: #6b7280; font-size: 14px; font-weight: 600; }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
-.panel { background: #fff; border-radius: 20px; padding: 24px; box-shadow: 0 8px 24px rgba(17,24,39,.06); }
+.panel { padding: 22px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .panel-head h3 { font-size: 18px; color: #111827; }
 .election-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f3f4f6; }

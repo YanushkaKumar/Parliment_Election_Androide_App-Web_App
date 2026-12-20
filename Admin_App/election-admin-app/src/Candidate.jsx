@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useRef } from 'react';
 import { addDoc, collection, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { db } from "./firebase";
-import { useLiveCollection } from "./live";
-import { SearchBox, useUi } from "./ui";
+import { imageSrc, useLiveCollection } from "./live";
+import { EmptyState, ImagePicker, SearchBox, initials, useUi } from "./ui";
 
 function Candidate() {
   const { toast, confirm } = useUi();
@@ -26,6 +26,8 @@ function Candidate() {
   const [loading, setLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editId, setEditId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [electionFilter, setElectionFilter] = useState('');
   
   // Use refs to access the file inputs directly
   const photoInputRef = useRef(null);
@@ -36,12 +38,14 @@ function Candidate() {
   // Live list (updates instantly when anyone edits a candidate), filtered by the search box.
   const candidates = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = [...liveCandidates.docs].sort((x, y) => (x.candidateName || '').localeCompare(y.candidateName || ''));
+    const list = [...liveCandidates.docs]
+      .filter((c) => !electionFilter || c.electionName === electionFilter)
+      .sort((x, y) => (x.candidateName || '').localeCompare(y.candidateName || ''));
     if (!q) return list;
     return list.filter((c) =>
       [c.candidateName, c.candidateId, c.candidateParty, c.constituency, c.district, c.electionName]
         .some((v) => (v || '').toLowerCase().includes(q)));
-  }, [liveCandidates.docs, search]);
+  }, [liveCandidates.docs, search, electionFilter]);
 
   // Compress image before converting to base64
   const compressImage = (file, maxWidth = 500, maxHeight = 500, quality = 0.7) => {
@@ -193,6 +197,7 @@ function Candidate() {
     // Reset editing state
     setIsEditing(false);
     setEditId(null);
+    setShowForm(false);
     
     // Reset file inputs using refs
     if (photoInputRef.current) {
@@ -207,6 +212,7 @@ function Candidate() {
   // Handle edit button click
   const handleEditCandidate = (candidate) => {
     setIsEditing(true);
+    setShowForm(true);
     setEditId(candidate.id);
     setCandidateData({
       candidateId: candidate.candidateId || '',
@@ -219,8 +225,8 @@ function Candidate() {
       candidatePhotoBase64: candidate.candidatePhotoBase64 || '',
       partySymbolBase64: candidate.partySymbolBase64 || ''
     });
-    setPhotoPreview(candidate.candidatePhotoBase64 || null);
-    setSymbolPreview(candidate.partySymbolBase64 || null);
+    setPhotoPreview(imageSrc(candidate.candidatePhotoBase64));
+    setSymbolPreview(imageSrc(candidate.partySymbolBase64));
     
     // Scroll to the form
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -258,219 +264,192 @@ function Candidate() {
     }
   };
 
+  const total = liveCandidates.docs.length;
+
   return (
     <div>
-      {/* Candidate Form */}
-      <form onSubmit={handleCandidateSubmit} className="form-container"> {/* ADD className here */}
-        <h2 className="form-title">
-          {isEditing ? 'Update Candidate' : 'Add Candidate'}
-        </h2>
-
-        {/* WRAP fields in a div with className="form-grid" */}
-        <div className="form-grid">
-          <div className="form-group">
-            <label className="form-label">Enter Candidate ID</label>
-            <input 
-              type="text"
-              className="form-input"
-              value={candidateData.candidateId}
-              onChange={(e) => setCandidateData({...candidateData, candidateId: e.target.value})}
-              required
-            />
+      {showForm && (
+        <form onSubmit={handleCandidateSubmit} className="form-container">
+          <div className="form-head">
+            <div>
+              <h2 className="form-title">{isEditing ? `Edit ${candidateData.candidateName || 'candidate'}` : 'New candidate'}</h2>
+              <p className="form-hint">
+                {isEditing
+                  ? 'Changes appear in the voter app instantly. Vote counts are not affected.'
+                  : 'The constituency must match the voters\' constituency exactly for them to see this candidate.'}
+              </p>
+            </div>
           </div>
 
-          <div className="form-group">
-            <label className="form-label">Enter Candidate Name</label>
-            <input 
-              type="text" 
-              className="form-input"
-              value={candidateData.candidateName}
-              onChange={(e) => setCandidateData({...candidateData, candidateName: e.target.value})}
-              required
-            />
-          </div>
+          <div className="form-grid">
+            <div className="form-group">
+              <label className="form-label" htmlFor="c-candidateName">Full name</label>
+              <input
+                id="c-candidateName"
+                type="text"
+                className="form-input"
+                value={candidateData.candidateName}
+                onChange={(e) => setCandidateData({...candidateData, candidateName: e.target.value})}
+                placeholder="e.g. Sunil Rathnayake"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="c-candidateId">Candidate ID</label>
+              <input
+                id="c-candidateId"
+                type="text"
+                className="form-input"
+                value={candidateData.candidateId}
+                onChange={(e) => setCandidateData({...candidateData, candidateId: e.target.value})}
+                placeholder="e.g. PE-CN-01"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="c-candidateParty">Party</label>
+              <input
+                id="c-candidateParty"
+                type="text"
+                className="form-input"
+                value={candidateData.candidateParty}
+                onChange={(e) => setCandidateData({...candidateData, candidateParty: e.target.value})}
+                placeholder="e.g. Green Unity Party"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="c-election">Election</label>
+              <select
+                id="c-election"
+                className="form-select"
+                value={candidateData.electionName}
+                onChange={(e) => setCandidateData({...candidateData, electionName: e.target.value})}
+                required
+              >
+                <option value="">Select an election</option>
+                {elections.map((election) => (
+                  <option key={election.id} value={election.name}>{election.name}</option>
+                ))}
+              </select>
+            </div>
 
-          <div className="form-group">
-            <label className="form-label">Enter Candidate Party</label>
-            <input 
-              type="text" 
-              className="form-input"
-              value={candidateData.candidateParty}
-              onChange={(e) => setCandidateData({...candidateData, candidateParty: e.target.value})}
-              required
-            />
-          </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="c-district">District</label>
+              <select
+                id="c-district"
+                className="form-select"
+                value={candidateData.district}
+                onChange={(e) => setCandidateData({...candidateData, district: e.target.value})}
+                required
+              >
+                <option value="">Select a district</option>
+                {districts.map((district) => (
+                  <option key={district} value={district}>{district}</option>
+                ))}
+              </select>
+            </div>
 
-          <div className="form-group">
-            <label className="form-label">Select District</label>
-            <select 
-              className="form-select"
-              value={candidateData.district}
-              onChange={(e) => setCandidateData({...candidateData, district: e.target.value})}
-              required
-            >
-              <option value="">Select a district</option>
-              {districts.map((district, index) => (
-                <option key={index} value={district}>{district}</option>
-              ))}
-            </select>
-          </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="c-constituency">Constituency</label>
+              <input
+                id="c-constituency"
+                type="text"
+                className="form-input"
+                value={candidateData.constituency}
+                onChange={(e) => setCandidateData({...candidateData, constituency: e.target.value})}
+                placeholder="e.g. Colombo North"
+                required
+              />
+            </div>
 
-          <div className="form-group">
-            <label className="form-label">Enter Constituency</label>
-            <input 
-              type="text" 
-              className="form-input"
-              value={candidateData.constituency}
-              onChange={(e) => setCandidateData({...candidateData, constituency: e.target.value})}
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Select Election</label>
-            <select 
-              className="form-select"
-              value={candidateData.electionName}
-              onChange={(e) => setCandidateData({...candidateData, electionName: e.target.value})}
-              required
-            >
-              <option value="">Select an election</option>
-              {elections.map((election) => (
-                <option key={election.id} value={election.name}>{election.name}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Candidate Photo Upload */}
-          <div className="form-group">
-            <label className="form-label">
-              {isEditing ? 'Update Candidate Photo (optional)' : 'Upload Candidate Photo'}
-            </label>
-            <input 
-              ref={photoInputRef}
-              type="file"
-              className="form-input" /* Use form-input for consistent styling */
-              accept="image/*"
+            <ImagePicker
+              label={<>Candidate photo {isEditing && <span className="opt">(optional)</span>}</>}
+              value={photoPreview}
               onChange={handleCandidatePhotoChange}
+              inputRef={photoInputRef}
               required={!isEditing && !photoPreview}
             />
-            {photoPreview && (
-              <div className="image-preview">
-                <img 
-                  src={photoPreview} 
-                  alt="Candidate preview" 
-                  style={{ width: '100px', height: '100px', objectFit: 'cover' }} 
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Party Symbol Upload */}
-          <div className="form-group">
-            <label className="form-label">
-              {isEditing ? 'Update Party Symbol (optional)' : 'Upload Party Symbol'}
-            </label>
-            <input 
-              ref={symbolInputRef}
-              type="file"
-              className="form-input" /* Use form-input for consistent styling */
-              accept="image/*"
+            <ImagePicker
+              label={<>Party symbol {isEditing && <span className="opt">(optional)</span>}</>}
+              value={symbolPreview}
               onChange={handlePartySymbolChange}
+              inputRef={symbolInputRef}
               required={!isEditing && !symbolPreview}
+              contain
             />
-            {symbolPreview && (
-              <div className="image-preview">
-                <img 
-                  src={symbolPreview} 
-                  alt="Party symbol preview" 
-                  style={{ width: '100px', height: '100px', objectFit: 'cover' }} 
-                />
-              </div>
-            )}
           </div>
-        </div> {/* END of form-grid */}
 
- <div 
-          className="form-buttons" 
-          style={!isEditing ? { justifyContent: 'center' } : {}}
-        >
-          <button 
-            type="submit" 
-            className="submit-button" 
-            disabled={loading}
-            // This style is applied only when the button is by itself
-            style={!isEditing ? { flex: 'none' } : {}}
-          >
-            {loading ? 'Processing...' : isEditing ? 'Update Candidate' : 'Submit Candidate'}
-            {/* For Voter.js, the text will be 'Submit Voter' etc. The logic is the same. */}
-          </button>
-          
-          {isEditing && (
-            <button 
-              type="button" 
-              className="cancel-button" 
-              onClick={resetForm}
-              disabled={loading}
-            >
+          <div className="form-buttons">
+            <button type="button" className="cancel-button" onClick={resetForm} disabled={loading}>
               Cancel
             </button>
-          )}
-        </div>
-      </form>
+            <button type="submit" className="submit-button" disabled={loading}>
+              {loading ? 'Saving…' : isEditing ? 'Save changes' : 'Add candidate'}
+            </button>
+          </div>
+        </form>
+      )}
 
-      {/* Candidate Cards */}
-      <SearchBox value={search} onChange={setSearch} placeholder="Search candidates by name, party, ID, constituency…" />
-      <div className="list-meta">
-        <span>{candidates.length} of {liveCandidates.docs.length} candidates</span>
+      <div className="page-toolbar">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search by name, party, ID, constituency…" />
+        <select
+          className="form-select"
+          style={{ width: 'auto', minWidth: 220 }}
+          value={electionFilter}
+          onChange={(e) => setElectionFilter(e.target.value)}
+          aria-label="Filter by election"
+        >
+          <option value="">All elections</option>
+          {elections.map((el) => <option key={el.id} value={el.name}>{el.name}</option>)}
+        </select>
+        {!showForm && (
+          <button className="btn-primary" onClick={() => setShowForm(true)}>＋ New candidate</button>
+        )}
       </div>
-      <div className="candidates-container">
-        {liveCandidates.loading ? (
-          <p>Loading candidates…</p>
-        ) : candidates.length === 0 ? (
-          <p>{search ? 'No candidates match your search.' : 'No candidates found.'}</p>
-        ) : (
-          candidates.map((candidate) => (
-            <div key={candidate.id} className="candidate-card">
+      <div className="list-meta">
+        <span>{candidates.length === total ? `${total} candidates` : `${candidates.length} of ${total} candidates`}</span>
+      </div>
+
+      {liveCandidates.loading ? (
+        <p className="loading-message">Loading candidates…</p>
+      ) : candidates.length === 0 ? (
+        <EmptyState
+          icon={search || electionFilter ? '🔍' : '👤'}
+          title={search || electionFilter ? 'No matching candidates' : 'No candidates yet'}
+          action={!search && !electionFilter && !showForm && (
+            <button className="btn-primary" onClick={() => setShowForm(true)}>＋ New candidate</button>
+          )}
+        >
+          {search || electionFilter ? 'Try a different search or election.' : 'Add the first candidate to an election.'}
+        </EmptyState>
+      ) : (
+        <div className="candidates-container">
+          {candidates.map((candidate) => (
+            <div key={candidate.id} className={`candidate-card ${editId === candidate.id ? 'editing' : ''}`}>
               <div className="candidate-image">
-                {candidate.candidatePhotoBase64 ? (
-                  <img 
-                    src={candidate.candidatePhotoBase64} 
-                    alt={candidate.candidateName}
-                    style={{ width: '100px', height: '100px', objectFit: 'cover' }}
-                  />
-                ) : (
-                  <div className="no-image">No Photo</div>
+                {imageSrc(candidate.candidatePhotoBase64)
+                  ? <img src={imageSrc(candidate.candidatePhotoBase64)} alt="" />
+                  : <div className="no-image">{initials(candidate.candidateName)}</div>}
+                {imageSrc(candidate.partySymbolBase64) && (
+                  <span className="party-symbol" title={`${candidate.candidateParty} symbol`}>
+                    <img src={imageSrc(candidate.partySymbolBase64)} alt="" />
+                  </span>
                 )}
               </div>
               <div className="candidate-details">
-                <h3>{candidate.candidateName}</h3>
-                <p><strong>ID:</strong> {candidate.candidateId}</p>
-                <p><strong>Party:</strong> {candidate.candidateParty}</p>
-                <div className="party-symbol">
-                  {candidate.partySymbolBase64 ? (
-                    <img 
-                      src={candidate.partySymbolBase64} 
-                      alt={`${candidate.candidateParty} symbol`}
-                      style={{ width: '50px', height: '50px', objectFit: 'contain' }}
-                    />
-                  ) : (
-                    <div className="no-symbol">No Symbol</div>
-                  )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <h3>{candidate.candidateName}</h3>
+                  <span className="vote-pill" title="Votes">{candidate.votes || 0} <small style={{ color: 'var(--muted)', fontWeight: 500 }}>votes</small></span>
                 </div>
-                <p><strong>District:</strong> {candidate.district}</p>
-                <p><strong>Constituency:</strong> {candidate.constituency}</p>
-                <p><strong>Election:</strong> {candidate.electionName}</p>
-                <p><strong>Votes:</strong> {candidate.votes || 0}</p>
-                
+                <div className="sub">{candidate.candidateParty} · <span className="mono">{candidate.candidateId}</span></div>
+                <div className="tag-row">
+                  <span className="tag primary" title={candidate.electionName}>{candidate.electionName}</span>
+                  <span className="tag">📍 {candidate.constituency}, {candidate.district}</span>
+                </div>
                 <div className="card-actions">
-                  <button 
-                    className="edit-button"
-                    onClick={() => handleEditCandidate(candidate)}
-                  >
-                    Edit
-                  </button>
-                  <button 
+                  <button className="edit-button" onClick={() => handleEditCandidate(candidate)}>Edit</button>
+                  <button
                     className="delete-button"
                     onClick={() => handleDeleteCandidate(candidate.id)}
                     disabled={loading}
@@ -480,9 +459,9 @@ function Candidate() {
                 </div>
               </div>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

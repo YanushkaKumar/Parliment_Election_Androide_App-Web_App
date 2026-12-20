@@ -19,6 +19,8 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const valid = NIC_RE.test(nic.trim());
+
   const submit = async () => {
     const value = nic.trim();
     if (!NIC_RE.test(value)) {
@@ -51,13 +53,13 @@ export default function Login() {
 
         <View style={styles.card}>
           <Text style={styles.label}>NIC number</Text>
-          <View style={[styles.inputWrap, error ? { borderColor: colors.danger } : null]}>
+          <View style={[styles.inputWrap, valid && { borderColor: colors.success }, error ? { borderColor: colors.danger } : null]}>
             <Ionicons name="card-outline" size={20} color={colors.muted} />
             <TextInput
               testID="nic-input"
               accessibilityLabel="NIC number"
               value={nic}
-              onChangeText={(t) => { setNic(t); setError(null); }}
+              onChangeText={(t) => { setNic(t.replace(/[^0-9VvXx]/g, "").toUpperCase()); setError(null); }}
               placeholder="e.g. 199012345678"
               placeholderTextColor={colors.faint}
               autoCapitalize="characters"
@@ -67,6 +69,7 @@ export default function Login() {
               onSubmitEditing={submit}
               style={styles.input}
             />
+            {valid && <Ionicons name="checkmark-circle" size={22} color={colors.success} accessibilityLabel="Valid NIC" />}
           </View>
           {error ? (
             <View style={styles.errorRow}>
@@ -74,9 +77,13 @@ export default function Login() {
               <Text style={styles.error}>{error}</Text>
             </View>
           ) : (
-            <Text style={styles.hint}>We’ll email a 6-digit code to the address registered with your NIC.</Text>
+            <Text style={styles.hint}>
+              {nic.length > 0 && !valid
+                ? "Old NIC: 9 digits followed by V or X. New NIC: 12 digits."
+                : "We’ll email a 6-digit code to the address registered with your NIC."}
+            </Text>
           )}
-          <PrimaryButton title="Send verification code" icon="mail-outline" onPress={submit} loading={loading} style={{ marginTop: 20 }} />
+          <PrimaryButton title="Send verification code" icon="mail-outline" onPress={submit} loading={loading} disabled={!valid} style={{ marginTop: 20 }} />
         </View>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>

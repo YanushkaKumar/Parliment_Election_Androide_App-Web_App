@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { addDoc, collection, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { useLiveCollection } from "./live";
-import { SearchBox, useUi } from "./ui";
+import { EmptyState, SearchBox, initials, useUi } from "./ui";
 
 function Voter() {
   const { toast, confirm } = useUi();
@@ -22,6 +22,7 @@ function Voter() {
   const [loading, setLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editId, setEditId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
   
   // Sample districts for dropdown
   const districts = ['Colombo', 'Gampaha', 'Kandy', 'Galle', 'Jaffna', 'Matale'];
@@ -86,11 +87,13 @@ function Voter() {
     });
     setIsEditing(false);
     setEditId(null);
+    setShowForm(false);
   };
 
   // Handle edit button click
   const handleEditVoter = (voter) => {
     setIsEditing(true);
+    setShowForm(true);
     setEditId(voter.id);
     setVoterData({
       nic: voter.nic || '',
@@ -139,152 +142,163 @@ function Voter() {
 
   return (
     <div>
-      {/* Voter Form */}
-      <form onSubmit={handleVoterSubmit} className="form-container"> {/* ADD className here */}
-        <h2 className="form-title">
-          {isEditing ? 'Update Voter' : 'Add Voter'}
-        </h2>
-
-        {/* WRAP fields in a div with className="form-grid" */}
-        <div className="form-grid">
-          <div className="form-group">
-            <label className="form-label">Enter NIC Number</label> {/* Use form-label class for consistency */}
-            <input 
-              type="text" 
-              className="form-input"
-              value={voterData.nic}
-              onChange={(e) => setVoterData({...voterData, nic: e.target.value})}
-              required
-            />
+      {showForm && (
+        <form onSubmit={handleVoterSubmit} className="form-container">
+          <div className="form-head">
+            <div>
+              <h2 className="form-title">{isEditing ? `Edit ${voterData.name || 'voter'}` : 'Register voter'}</h2>
+              <p className="form-hint">Voters sign in to the app with their NIC and a code sent to this email.</p>
+            </div>
           </div>
 
-          <div className="form-group">
-            <label className="form-label">Enter Voter Name</label>
-            <input 
-              type="text" 
-              className="form-input"
-              value={voterData.name}
-              onChange={(e) => setVoterData({...voterData, name: e.target.value})}
-              required
-            />
+          <div className="form-grid">
+            <div className="form-group">
+              <label className="form-label" htmlFor="v-name">Full name</label>
+              <input
+                id="v-name"
+                type="text"
+                className="form-input"
+                value={voterData.name}
+                onChange={(e) => setVoterData({...voterData, name: e.target.value})}
+                placeholder="e.g. Amal Perera"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="v-nic">NIC number</label>
+              <input
+                id="v-nic"
+                type="text"
+                className="form-input"
+                value={voterData.nic}
+                onChange={(e) => setVoterData({...voterData, nic: e.target.value})}
+                placeholder="e.g. 199012345678"
+                autoCapitalize="characters"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="v-email">Email</label>
+              <input
+                id="v-email"
+                type="email"
+                className="form-input"
+                value={voterData.email}
+                onChange={(e) => setVoterData({...voterData, email: e.target.value})}
+                placeholder="name@example.com"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="v-district">District</label>
+              <select
+                id="v-district"
+                className="form-select"
+                value={voterData.district}
+                onChange={(e) => setVoterData({...voterData, district: e.target.value})}
+                required
+              >
+                <option value="">Select a district</option>
+                {districts.map((district) => (
+                  <option key={district} value={district}>{district}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="v-constituency">Constituency</label>
+              <input
+                id="v-constituency"
+                type="text"
+                className="form-input"
+                value={voterData.constituency}
+                onChange={(e) => setVoterData({...voterData, constituency: e.target.value})}
+                placeholder="e.g. Colombo North"
+                required
+              />
+            </div>
+            <div className="form-group span-2">
+              <label className="form-label" htmlFor="v-address">Address</label>
+              <textarea
+                id="v-address"
+                rows={2}
+                value={voterData.address}
+                onChange={(e) => setVoterData({...voterData, address: e.target.value})}
+                placeholder="Street, city"
+                required
+              />
+            </div>
           </div>
 
-          <div className="form-group">
-            <label className="form-label">Enter Voter Email</label>
-            <input 
-              type="email" 
-              className="form-input"
-              value={voterData.email}
-              onChange={(e) => setVoterData({...voterData, email: e.target.value})}
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Select District</label>
-            <select
-              className="form-select"
-              value={voterData.district}
-              onChange={(e) => setVoterData({...voterData, district: e.target.value})}
-              required
-              /* Use form-select class */
-            >
-              <option value="">Select a district</option>
-              {districts.map((district, index) => (
-                <option key={index} value={district}>{district}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Enter Constituency</label>
-            <input 
-              type="text" 
-              className="form-input"
-              value={voterData.constituency}
-              onChange={(e) => setVoterData({...voterData, constituency: e.target.value})}
-              required
-            />
-          </div>
-
-          {/* This field can span two columns if needed, but for now it's in the grid */}
-          <div className="form-group">
-            <label className="form-label">Enter Voter Address</label>
-            <textarea 
-              value={voterData.address}
-              onChange={(e) => setVoterData({...voterData, address: e.target.value})}
-              required
-            />
-          </div>
-        </div> {/* END of form-grid */}
-
- <div 
-          className="form-buttons" 
-          style={!isEditing ? { justifyContent: 'center' } : {}}
-        >
-          <button 
-            type="submit" 
-            className="submit-button" 
-            disabled={loading}
-            // This style is applied only when the button is by itself
-            style={!isEditing ? { flex: 'none' } : {}}
-          >
-            {loading ? 'Processing...' : isEditing ? 'Update Voter' : 'Submit Voter'}
-          </button>
-          
-          {isEditing && (
-            <button 
-              type="button" 
-              className="cancel-button" 
-              onClick={resetForm}
-              disabled={loading}
-            >
+          <div className="form-buttons">
+            <button type="button" className="cancel-button" onClick={resetForm} disabled={loading}>
               Cancel
             </button>
-          )}
-        </div>
-      </form>
+            <button type="submit" className="submit-button" disabled={loading}>
+              {loading ? 'Saving…' : isEditing ? 'Save changes' : 'Register voter'}
+            </button>
+          </div>
+        </form>
+      )}
 
-      {/* Voter List */}
-      <SearchBox value={search} onChange={setSearch} placeholder="Search voters by name, NIC, email, constituency…" />
-      <div className="list-meta">
-        <span>{shownVoters.length} of {voters.length} voters</span>
-      </div>
-      <div className="voters-container">
-        {liveVoters.loading ? (
-          <p>Loading voters…</p>
-        ) : shownVoters.length === 0 ? (
-          <p>{search ? 'No voters match your search.' : 'No voters found.'}</p>
-        ) : (
-          shownVoters.map((voter) => (
-            <div key={voter.id} className="voter-card">
-              <h3>{voter.name}</h3>
-              <p><strong>NIC:</strong> {voter.nic}</p>
-              <p><strong>Email:</strong> {voter.email}</p>
-              <p><strong>Address:</strong> {voter.address}</p>
-              <p><strong>District:</strong> {voter.district}</p>
-              <p><strong>Constituency:</strong> {voter.constituency}</p>
-              
-              <div className="card-actions">
-                <button 
-                  className="edit-button"
-                  onClick={() => handleEditVoter(voter)}
-                  disabled={loading}
-                >
-                  Edit
-                </button>
-                <button 
-                  className="delete-button"
-                  onClick={() => handleDeleteVoter(voter.id)}
-                  disabled={loading}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))
+      <div className="page-toolbar">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search by name, NIC, email, constituency…" />
+        {!showForm && (
+          <button className="btn-primary" onClick={() => setShowForm(true)}>＋ Register voter</button>
         )}
       </div>
+      <div className="list-meta">
+        <span>{shownVoters.length === voters.length ? `${voters.length} voters` : `${shownVoters.length} of ${voters.length} voters`}</span>
+      </div>
+
+      {liveVoters.loading ? (
+        <p className="loading-message">Loading voters…</p>
+      ) : shownVoters.length === 0 ? (
+        <EmptyState
+          icon={search ? '🔍' : '👥'}
+          title={search ? 'No matching voters' : 'No voters registered'}
+          action={!search && !showForm && <button className="btn-primary" onClick={() => setShowForm(true)}>＋ Register voter</button>}
+        >
+          {search ? 'Try a different name, NIC or constituency.' : 'Registered voters can sign in to the voter app.'}
+        </EmptyState>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Voter</th>
+                <th>NIC</th>
+                <th>Constituency</th>
+                <th>Address</th>
+                <th><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {shownVoters.map((voter) => (
+                <tr key={voter.id} className={editId === voter.id ? 'editing' : ''}>
+                  <td>
+                    <div className="who">
+                      <span className="initials" aria-hidden>{initials(voter.name)}</span>
+                      <div>
+                        <strong>{voter.name}</strong>
+                        <small>{voter.email}</small>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="mono">{voter.nic}</td>
+                  <td>{voter.constituency}<div style={{ color: 'var(--muted)', fontSize: 12 }}>{voter.district}</div></td>
+                  <td style={{ color: 'var(--text-2)', maxWidth: 260 }}>{voter.address}</td>
+                  <td>
+                    <div className="actions">
+                      <button className="edit-button" onClick={() => handleEditVoter(voter)} disabled={loading}>Edit</button>
+                      <button className="delete-button" onClick={() => handleDeleteVoter(voter.id)} disabled={loading}>Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

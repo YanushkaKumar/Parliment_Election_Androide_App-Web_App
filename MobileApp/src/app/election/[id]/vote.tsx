@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Avatar, Card, EmptyState, GradientHeader, HeaderIconButton, LiveBadge, PartySymbol,
@@ -34,19 +34,29 @@ export default function Vote() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  const [search, setSearch] = useState("");
 
   const votedIds = useMemo(() => new Set(tally.data?.candidateDocIds ?? []), [tally.data]);
   const used = tally.data?.count ?? 0;
   const remaining = Math.max(0, MAX_VOTES - used);
-  const sorted = useMemo(
-    () => [...candidates.data].sort((a, b) => a.candidateName.localeCompare(b.candidateName)),
-    [candidates.data],
-  );
+  const sorted = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...candidates.data]
+      .filter((c) => !q || [c.candidateName, c.candidateParty, c.candidateId].some((v) => v?.toLowerCase().includes(q)))
+      .sort((a, b) => a.candidateName.localeCompare(b.candidateName));
+  }, [candidates.data, search]);
+  const showSearch = candidates.data.length > 5;
 
   if (!voterId) return <Redirect href="/login" />;
 
   const status = election.data ? electionStatus(election.data, now) : "invalid";
   const canVote = status === "open" && remaining > 0;
+
+  const choose = (c: Candidate) => {
+    Haptics.selectionAsync();
+    setError(null);
+    setSelected(c);
+  };
 
   const cast = async () => {
     if (!selected) return;
@@ -100,51 +110,83 @@ export default function Vote() {
           keyExtractor={(c) => c.id}
           contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: insets.bottom + 24 }}
           ListHeaderComponent={
-            <View style={styles.listHeader}>
-              <Text style={styles.instructions}>
-                {used >= MAX_VOTES
-                  ? "You've used all your votes. Thank you for voting!"
-                  : status !== "open"
-                    ? "Voting is not open right now."
-                    : `Choose up to ${MAX_VOTES} different candidates. Votes can't be changed.`}
-              </Text>
-              <LiveBadge />
+            <View style={{ gap: 12 }}>
+              <View style={styles.listHeader}>
+                <Text style={styles.instructions}>
+                  {used >= MAX_VOTES
+                    ? "You've used all your votes. Thank you for voting!"
+                    : status !== "open"
+                      ? "Voting is not open right now."
+                      : `Choose up to ${MAX_VOTES} different candidates. Votes can't be changed.`}
+                </Text>
+                <LiveBadge />
+              </View>
+              {showSearch && (
+                <View style={styles.search}>
+                  <Ionicons name="search" size={18} color={colors.muted} />
+                  <TextInput
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Search name, party or number"
+                    placeholderTextColor={colors.faint}
+                    accessibilityLabel="Search candidates"
+                    autoCorrect={false}
+                    style={styles.searchInput}
+                  />
+                  {search.length > 0 && (
+                    <Pressable onPress={() => setSearch("")} hitSlop={10} accessibilityLabel="Clear search">
+                      <Ionicons name="close-circle" size={18} color={colors.faint} />
+                    </Pressable>
+                  )}
+                </View>
+              )}
             </View>
           }
+          keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
-            <EmptyState icon="people-outline" title="No candidates" message="No candidates are standing in your constituency for this election." />
+            search
+              ? <EmptyState icon="search-outline" title="No matches" message={`No candidate matches “${search}”.`} />
+              : <EmptyState icon="people-outline" title="No candidates" message="No candidates are standing in your constituency for this election." />
           }
           renderItem={({ item }) => {
             const voted = votedIds.has(item.id);
             return (
-              <Card style={[styles.candidate, voted && styles.candidateVoted]}>
-                <View style={styles.candidateTop}>
-                  <Avatar base64={item.candidatePhotoBase64} name={item.candidateName} size={64} />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={styles.candidateName}>{item.candidateName}</Text>
-                    <View style={styles.partyRow}>
-                      <PartySymbol base64={item.partySymbolBase64} />
-                      <Text style={styles.partyName} numberOfLines={1}>{item.candidateParty}</Text>
+              <Pressable
+                onPress={() => canVote && !voted && choose(item)}
+                disabled={!canVote || voted}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.candidateName}, ${item.candidateParty}${voted ? ", voted" : ""}`}
+                style={({ pressed }) => [pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}
+              >
+                <Card style={[styles.candidate, voted && styles.candidateVoted]}>
+                  <View style={styles.candidateTop}>
+                    <Avatar base64={item.candidatePhotoBase64} name={item.candidateName} size={64} />
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={styles.candidateName}>{item.candidateName}</Text>
+                      <View style={styles.partyRow}>
+                        <PartySymbol base64={item.partySymbolBase64} />
+                        <Text style={styles.partyName} numberOfLines={1}>{item.candidateParty}</Text>
+                      </View>
+                      <Text style={styles.candidateMeta}>#{item.candidateId} · {item.district}</Text>
                     </View>
-                    <Text style={styles.candidateMeta}>#{item.candidateId} · {item.district}</Text>
+                    {voted && (
+                      <View style={styles.votedBadge} accessibilityLabel="Voted">
+                        <Ionicons name="checkmark" size={18} color="#fff" />
+                      </View>
+                    )}
                   </View>
-                  {voted && (
-                    <View style={styles.votedBadge} accessibilityLabel="Voted">
-                      <Ionicons name="checkmark" size={18} color="#fff" />
-                    </View>
+                  {voted ? (
+                    <View style={styles.votedBar}><Ionicons name="checkmark-circle" size={18} color={colors.success} /><Text style={styles.votedText}>Voted</Text></View>
+                  ) : (
+                    <PrimaryButton
+                      title="Vote"
+                      icon="checkbox-outline"
+                      disabled={!canVote}
+                      onPress={() => choose(item)}
+                    />
                   )}
-                </View>
-                {voted ? (
-                  <View style={styles.votedBar}><Ionicons name="checkmark-circle" size={18} color={colors.success} /><Text style={styles.votedText}>Voted</Text></View>
-                ) : (
-                  <PrimaryButton
-                    title="Vote"
-                    icon="checkbox-outline"
-                    disabled={!canVote}
-                    onPress={() => { setError(null); setSelected(item); }}
-                  />
-                )}
-              </Card>
+                </Card>
+              </Pressable>
             );
           }}
         />
@@ -192,6 +234,11 @@ const styles = StyleSheet.create({
   },
   headerStatLabel: { color: "rgba(255,255,255,0.8)", fontSize: 11, fontWeight: "800", letterSpacing: 1 },
   headerStatValue: { color: "#fff", fontSize: 26, fontWeight: "800" },
+  search: {
+    flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.card, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12,
+  },
+  searchInput: { flex: 1, height: 46, fontSize: 15, color: colors.text },
   listHeader: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 4 },
   instructions: { flex: 1, fontSize: 14, color: colors.muted, lineHeight: 20 },
   candidate: { gap: 14 },

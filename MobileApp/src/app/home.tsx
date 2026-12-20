@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   progressTrack: { height: 8, borderRadius: 4, backgroundColor: "#EEF0F6", overflow: "hidden" },
   progressFill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },
   cardActions: { flexDirection: "row", gap: 10, paddingHorizontal: 18, paddingBottom: 14 },
-  cardFootnote: { fontSize: 12, color: colors.faint, paddingHorizontal: 18, paddingBottom: 16, marginTop: -4 },
+  cardFootnote: { fontSize: 12, color: colors.muted, paddingHorizontal: 18, paddingBottom: 16, marginTop: -4 },
   row: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14 },
   rowIcon: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   rowTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
